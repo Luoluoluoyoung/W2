@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天气分类识别系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .upload-area {
+            border: 3px dashed #ddd;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #fafafa;
+        }
+        
+        .upload-area:hover {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+        
+        .upload-area.dragover {
+            border-color: #667eea;
+            background: #e8efff;
+            transform: scale(1.02);
+        }
+        
+        .upload-icon {
+            font-size: 50px;
+            margin-bottom: 15px;
+        }
+        
+        .upload-text {
+            color: #666;
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+        
+        .upload-hint {
+            color: #999;
+            font-size: 12px;
+        }
+        
+        #imageInput {
+            display: none;
+        }
+        
+        .preview-container {
+            margin-top: 30px;
+            display: none;
+        }
+        
+        .preview-image {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .result-container {
+            margin-top: 30px;
+            display: none;
+        }
+        
+        .result-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+        }
+        
+        .result-label {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .result-confidence {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+        
+        .predictions-list {
+            margin-top: 20px;
+        }
+        
+        .prediction-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        
+        .prediction-label {
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .prediction-bar-container {
+            flex: 1;
+            margin: 0 15px;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .prediction-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        
+        .prediction-prob {
+            font-weight: 600;
+            color: #667eea;
+            min-width: 50px;
+            text-align: right;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            display: none;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .weather-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌤️ 天气分类识别</h1>
+        <p class="subtitle">基于 MobileNetV3-Large 的天气图像分类系统</p>
+        
+        <label class="upload-area" for="imageInput" id="uploadLabel">
+            <div class="upload-icon">📷</div>
+            <div class="upload-text">点击或拖拽上传天气图片</div>
+            <div class="upload-hint">支持 JPG、PNG 格式</div>
+        </label>
+        <input type="file" id="imageInput" accept="image/jpeg,image/png">
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>正在分析图像...</p>
+        </div>
+        
+        <div class="preview-container" id="previewContainer">
+            <img id="previewImage" class="preview-image" alt="Preview">
+        </div>
+        
+        <div class="result-container" id="resultContainer">
+            <div class="result-card">
+                <div class="weather-icon" id="weatherIcon">☀️</div>
+                <div class="result-label" id="resultLabel"></div>
+                <div class="result-confidence" id="resultConfidence"></div>
+            </div>
+            
+            <div class="predictions-list" id="predictionsList"></div>
+        </div>
+    </div>
+
+    <script>
+        const imageInput = document.getElementById('imageInput');
+        const uploadLabel = document.getElementById('uploadLabel');
+        const loading = document.getElementById('loading');
+        const previewContainer = document.getElementById('previewContainer');
+        const previewImage = document.getElementById('previewImage');
+        const resultContainer = document.getElementById('resultContainer');
+        const resultLabel = document.getElementById('resultLabel');
+        const resultConfidence = document.getElementById('resultConfidence');
+        const weatherIcon = document.getElementById('weatherIcon');
+        const predictionsList = document.getElementById('predictionsList');
+
+        const weatherIcons = {
+            'Cloudy': '☁️',
+            'Sunny': '☀️',
+            'Rain': '🌧️',
+            'Snow': '❄️',
+            'Fog': '🌫️',
+            'Haze': '🌤️',
+            'Thunder': '⛈️',
+            'Drizzle': '🌦️',
+            'Sunrise': '🌅',
+            'Sunset': '🌇'
+        };
+
+        uploadLabel.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadLabel.classList.add('dragover');
+        });
+
+        uploadLabel.addEventListener('dragleave', () => {
+            uploadLabel.classList.remove('dragover');
+        });
+
+        uploadLabel.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadLabel.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        imageInput.addEventListener('change', (e) => {
+            const files = e.target.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImage.src = e.target.result;
+                previewContainer.style.display = 'block';
+                resultContainer.style.display = 'none';
+                loading.style.display = 'block';
+                
+                const formData = new FormData();
+                formData.append('image', file);
+                
+                fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    loading.style.display = 'none';
+                    displayResult(data);
+                })
+                .catch(error => {
+                    loading.style.display = 'none';
+                    alert('识别失败，请重试');
+                    console.error('Error:', error);
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function displayResult(data) {
+            resultLabel.textContent = data.label;
+            resultConfidence.textContent = `置信度: ${data.confidence}%`;
+            weatherIcon.textContent = weatherIcons[data.label] || '🌤️';
+            
+            predictionsList.innerHTML = '';
+            data.predictions.forEach(pred => {
+                const item = document.createElement('div');
+                item.className = 'prediction-item';
+                
+                const label = document.createElement('span');
+                label.className = 'prediction-label';
+                label.textContent = pred.label;
+                
+                const barContainer = document.createElement('div');
+                barContainer.className = 'prediction-bar-container';
+                
+                const bar = document.createElement('div');
+                bar.className = 'prediction-bar';
+                bar.style.width = `${pred.probability}%`;
+                
+                barContainer.appendChild(bar);
+                
+                const prob = document.createElement('span');
+                prob.className = 'prediction-prob';
+                prob.textContent = `${pred.probability}%`;
+                
+                item.appendChild(label);
+                item.appendChild(barContainer);
+                item.appendChild(prob);
+                
+                predictionsList.appendChild(item);
+            });
+            
+            resultContainer.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
